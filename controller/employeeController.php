@@ -3,159 +3,104 @@ require_once "../model/session.php";
 require_once "../model/userModel.php";
 require_once "../model/employeeModel.php";
 
+// Only a manager or a supervisor may come here
 requireRole(["manager", "supervisor"], "../view/login.php");
 
-$role = $_SESSION["role"];
+$role   = $_SESSION["role"];
 $userId = (int)$_SESSION["user_id"];
-$redirect = ($role === "manager") ? "../view/manager.php" : "../view/supervisor.php";
+$page   = ($role === "manager") ? "../view/manager.php" : "../view/supervisor.php";
 
-if ($_SERVER["REQUEST_METHOD"] === "POST") {
-    if (!checkCsrfToken($_POST["csrf"] ?? "")) {
-        $_SESSION["errors"] = ["Invalid form token. Please try again."];
-        header("Location: " . $redirect);
+// The form was not submitted, or it did not come from our own page
+if ($_SERVER["REQUEST_METHOD"] !== "POST" || !checkCsrfToken($_POST["csrf"] ?? "")) {
+    $_SESSION["errors"] = ["Invalid request. Please try again."];
+    header("Location: " . $page);
+    exit();
+}
+
+$action = $_POST["action"] ?? "";
+$id     = (int)($_POST["id"] ?? 0);
+$old    = null;
+
+// Update and delete need an employee that exists (a supervisor: only the own team)
+if ($action === "update" || $action === "delete") {
+    $old = getEmployeeById($id);
+    if (!$old || ($role === "supervisor" && (int)$old["supervisor_id"] !== $userId)) {
+        $_SESSION["errors"] = ["Employee not found."];
+        header("Location: " . $page);
         exit();
     }
+}
 
-    $action = $_POST["action"] ?? "";
+// ---------- DELETE ----------
+if ($action === "delete") {
+    if (deleteEmployee($old["user_id"])) {
+        $_SESSION["success"] = "Employee deleted successfully!";
+    } else {
+        $_SESSION["errors"] = ["Could not delete the employee."];
+    }
+}
 
-    // ---------- DELETE ----------
-    if ($action === "delete") {
-        $id = (int)($_POST["id"] ?? 0);
-        $target = ($id > 0) ? getEmployeeById($id) : null;
+// ---------- ADD or UPDATE ----------
+if ($action === "add" || $action === "update") {
 
-        if (!$target) {
-            $_SESSION["errors"] = ["Employee not found."];
-        } elseif ($role === "supervisor" && (int)$target["supervisor_id"] !== $userId) {
-            http_response_code(403);
-            $_SESSION["errors"] = ["You can only delete employees in your own team."];
-        } elseif (deleteEmployee($id)) {
-            $_SESSION["success"] = "Employee deleted successfully!";
-        } else {
-            $_SESSION["errors"] = ["Could not delete the employee."];
+    // Step 1: read and clean
+    $name       = trim($_POST["name"] ?? "");
+    $email      = trim($_POST["email"] ?? "");
+    $department = trim($_POST["department"] ?? "");
+    $password   = $_POST["password"] ?? "";
+
+    if ($role === "supervisor") {
+        $supervisorId = $userId;                              // own team
+    } else {
+        $supervisorId = (int)($_POST["supervisor_id"] ?? 0);
+        if ($supervisorId === 0) {
+            $supervisorId = null;                             // Unassigned
         }
     }
 
-    // ---------- ADD or UPDATE ----------
-    elseif ($action === "add" || $action === "update") {
-        $id = (int)($_POST["id"] ?? 0);
-        $existing = null;
+    // Step 2: validate
+    $errors = [];
+    if (!preg_match("/^[a-zA-Z .'-]{3,100}$/", $name)) {
+        $errors[] = "Name must be 3 to 100 letters.";
+    }
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $errors[] = "Invalid email address.";
+    } elseif (emailExists($email, $old["user_id"] ?? 0)) {
+        $errors[] = "This email is already registered.";
+    }
+    if (!in_array($department, getAllowedDepartments())) {
+        $errors[] = "Please select a valid department.";
+    }
+    if ($role === "manager" && $supervisorId !== null
+        && !in_array($supervisorId, array_column(getSupervisors(), "id"))) {
+        $errors[] = "Selected supervisor is invalid.";
+    }
+    if ($action === "add" && strlen($password) < 6) {
+        $errors[] = "Password must be at least 6 characters.";
+    }
 
+    // Step 3: save, or keep the errors in the session
+    if ($errors) {
+        $_SESSION["errors"] = $errors;
         if ($action === "update") {
-            $existing = ($id > 0) ? getEmployeeById($id) : null;
-            if (!$existing) {
-                $_SESSION["errors"] = ["Employee not found."];
-                header("Location: " . $redirect);
-                exit();
-            }
-            if ($role === "supervisor" && (int)$existing["supervisor_id"] !== $userId) {
-                http_response_code(403);
-                $_SESSION["errors"] = ["You can only update employees in your own team."];
-                header("Location: " . $redirect);
-                exit();
-            }
+            $page .= "?edit=" . $id;
         }
-
-        $name       = trim($_POST["name"] ?? "");
-        $email      = trim($_POST["email"] ?? "");
-        $department = trim($_POST["department"] ?? "");
-        $password   = $_POST["password"] ?? "";
-
-        // Supervisor can only assign to self; Manager chooses from valid supervisors
-        $supervisorId = null;
-        if ($role === "supervisor") {
-            $supervisorId = $userId;
+    } elseif ($action === "add") {
+        if (addEmployee($name, $email, $department, $password, $supervisorId)) {
+            $_SESSION["success"] = "Employee added successfully!";
         } else {
-            $rawSup = trim($_POST["supervisor_id"] ?? "");
-            if ($rawSup !== "") {
-                $supervisorId = (int)$rawSup;
-            }
+            $_SESSION["errors"] = ["Could not save the employee."];
         }
-
-        $errors = [];
-
-        if ($name === "") {
-            $errors[] = "Employee name is required.";
-        } elseif (!preg_match("/^[a-zA-Z .'-]+$/", $name)) {
-            $errors[] = "Name can contain only letters, spaces, dots, hyphens, and apostrophes.";
-        } elseif (strlen($name) < 3 || strlen($name) > 100) {
-            $errors[] = "Name must be 3 to 100 characters.";
-        }
-
-        if ($email === "") {
-            $errors[] = "Email is required.";
-        } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $errors[] = "Invalid email address.";
+    } else {
+        if (updateEmployee($id, $old["user_id"], $name, $email, $department, $supervisorId)) {
+            $_SESSION["success"] = "Employee updated successfully!";
         } else {
-            $excludeId = ($action === "update" && $existing) ? (int)$existing["user_id"] : 0;
-            if (emailExists($email, $excludeId)) {
-                $errors[] = "This email is already registered.";
-            }
-        }
-
-        if (!in_array($department, getAllowedDepartments(), true)) {
-            $errors[] = "Please select a valid department.";
-        }
-
-        if ($action === "add" && strlen($password) < 6) {
-            $errors[] = "Initial password must be at least 6 characters.";
-        }
-
-        if ($role === "manager" && $supervisorId !== null) {
-            $validIds = [];
-            foreach (getSupervisors() as $sup) {
-                $validIds[] = (int)$sup["id"];
-            }
-            if (!in_array($supervisorId, $validIds, true)) {
-                $errors[] = "Selected supervisor is invalid.";
-            }
-        }
-
-        if (!empty($errors)) {
-            $_SESSION["errors"] = $errors;
-            if ($action === "update") {
-                $redirect .= "?edit=" . $id . "#empFormPanel";
-            }
-        } elseif ($action === "add") {
-            $newEmp = [
-                "name"          => $name,
-                "email"         => $email,
-                "department"    => $department,
-                "password"      => $password,
-                "supervisor_id" => $supervisorId
-            ];
-            if (addEmployee($newEmp)) {
-                $_SESSION["success"] = "Employee added successfully!";
-            } else {
-                $_SESSION["errors"] = ["Could not save the employee."];
-            }
-        } else {
-            if (
-                $existing["name"] === $name &&
-                $existing["email"] === $email &&
-                $existing["department"] === $department &&
-                (int)($existing["supervisor_id"] ?? 0) === (int)($supervisorId ?? 0)
-            ) {
-                $_SESSION["errors"] = ["No changes were made. Edit a field before clicking Update."];
-                $redirect .= "?edit=" . $id . "#empFormPanel";
-            } else {
-                $updatedEmp = [
-                    "id"            => $id,
-                    "name"          => $name,
-                    "email"         => $email,
-                    "department"    => $department,
-                    "supervisor_id" => $supervisorId
-                ];
-                if (updateEmployee($updatedEmp)) {
-                    $_SESSION["success"] = "Employee updated successfully!";
-                } else {
-                    $_SESSION["errors"] = ["Could not update the employee."];
-                    $redirect .= "?edit=" . $id . "#empFormPanel";
-                }
-            }
+            $_SESSION["errors"] = ["Could not update the employee."];
         }
     }
 }
 
-header("Location: " . $redirect);
+// Post / Redirect / Get
+header("Location: " . $page);
 exit();
 ?>
