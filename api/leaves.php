@@ -6,7 +6,7 @@ require_once "../model/leaveModel.php";
 startAppSession();
 header("Content-Type: application/json");
 
-// 1. Authentication check (401)
+// Auth check
 if (!isset($_SESSION["user_id"], $_SESSION["role"])) {
     http_response_code(401);
     echo json_encode(["error" => "Please log in"]);
@@ -28,7 +28,7 @@ function requireLeaveApiCsrf()
 }
 
 try {
-    // ---------- GET (Role-filtered leave list or one leave with ?id=) ----------
+    // Get list or one
     if ($method === "GET") {
         if (isset($_GET["id"])) {
             $id = (int)$_GET["id"];
@@ -93,7 +93,7 @@ try {
         exit();
     }
 
-    // ---------- POST (Employee submits leave via JSON) ----------
+    // Apply for leave
     if ($method === "POST") {
         if ($role !== "employee") {
             http_response_code(403);
@@ -153,7 +153,7 @@ try {
         exit();
     }
 
-    // ---------- PUT (Manager or owning Supervisor approves/rejects leave) ----------
+    // Approve or reject
     if ($method === "PUT") {
         if ($role !== "manager" && $role !== "supervisor") {
             http_response_code(403);

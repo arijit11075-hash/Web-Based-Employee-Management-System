@@ -25,7 +25,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     $action = $_POST["action"] ?? "";
 
-    // ---------- APPLY FOR LEAVE (Employee only) ----------
+    // Apply for leave
     if ($action === "apply") {
         if ($role !== "employee") {
             $_SESSION["errors"] = ["Only employees can submit leave requests."];
@@ -54,7 +54,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $errors[] = "Reason must be 5 to 200 characters.";
         }
 
-        // Optional supporting document upload (same rules as basicformvalidationstructure example)
+        // Optional upload (PDF/JPG/PNG, 2 MB)
         $hasFile = isset($_FILES["document"]) && $_FILES["document"]["error"] !== UPLOAD_ERR_NO_FILE;
         $tmpPath = "";
         $targetPath = "";
@@ -108,7 +108,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         }
     }
 
-    // ---------- APPROVE / REJECT (Manager or owning Supervisor) ----------
+    // Approve or reject
     elseif ($action === "approve" || $action === "reject") {
         if ($role !== "manager" && $role !== "supervisor") {
             $_SESSION["errors"] = ["You are not allowed to update leave requests."];
@@ -131,7 +131,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         }
     }
 
-    // ---------- CANCEL OWN PENDING LEAVE (Employee only) ----------
+    // Cancel pending leave
     elseif ($action === "delete") {
         if ($role !== "employee") {
             $_SESSION["errors"] = ["Only employees can cancel their own pending leave requests."];

@@ -6,7 +6,7 @@ require_once "../model/employeeModel.php";
 startAppSession();
 header("Content-Type: application/json");
 
-// 1. Authentication check (401)
+// Auth check
 if (!isset($_SESSION["user_id"], $_SESSION["role"])) {
     http_response_code(401);
     echo json_encode(["error" => "Please log in"]);
@@ -17,7 +17,7 @@ $role   = $_SESSION["role"];
 $userId = (int)$_SESSION["user_id"];
 $method = $_SERVER["REQUEST_METHOD"];
 
-// Helper to verify CSRF header on state-changing requests
+// Check CSRF header
 function requireApiCsrf()
 {
     $token = $_SERVER["HTTP_X_CSRF_TOKEN"] ?? "";
@@ -28,7 +28,7 @@ function requireApiCsrf()
     }
 }
 
-// Helper to send only needed employee fields (never user_id/password)
+// Public employee fields
 function formatEmployeeOutput($row)
 {
     return [
@@ -43,7 +43,7 @@ function formatEmployeeOutput($row)
 }
 
 try {
-    // ---------- GET (Read all, search with ?q=, or read one with ?id=) ----------
+    // Get list, search, or one
     if ($method === "GET") {
         if (isset($_GET["id"])) {
             $id = (int)$_GET["id"];
@@ -60,7 +60,6 @@ try {
                 exit();
             }
 
-            // Authorisation check (403)
             if ($role === "supervisor" && (int)$emp["supervisor_id"] !== $userId) {
                 http_response_code(403);
                 echo json_encode(["error" => "Not allowed"]);
@@ -105,7 +104,7 @@ try {
         exit();
     }
 
-    // ---------- POST (Create employee) ----------
+    // Create
     if ($method === "POST") {
         if ($role !== "manager" && $role !== "supervisor") {
             http_response_code(403);
@@ -184,7 +183,7 @@ try {
         exit();
     }
 
-    // ---------- PUT (Update employee) ----------
+    // Update
     if ($method === "PUT") {
         if ($role !== "manager" && $role !== "supervisor") {
             http_response_code(403);
@@ -269,7 +268,7 @@ try {
         exit();
     }
 
-    // ---------- DELETE (Remove employee) ----------
+    // Delete
     if ($method === "DELETE") {
         if ($role !== "manager" && $role !== "supervisor") {
             http_response_code(403);

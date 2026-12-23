@@ -1,9 +1,9 @@
-// Read CSRF token and role rendered by PHP view
+// Page CSRF token and role
 var csrfMeta = document.querySelector("meta[name='csrf-token']");
 var csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
 var currentRole = document.body ? document.body.getAttribute("data-role") : "";
 
-// ---------- Helper functions ----------
+// Form helpers
 function showError(input, errorId, message) {
     if (input) {
         input.classList.add("errorBorder");
@@ -34,7 +34,7 @@ function showAjaxBanner(message, isError) {
     box.classList.add(isError ? "alert-error" : "alert-success");
 }
 
-// ---------- Client-side login validation (server always validates again) ----------
+// Login validation
 var loginForm = document.getElementById("loginForm");
 if (loginForm) {
     loginForm.addEventListener("submit", function (e) {
@@ -70,7 +70,7 @@ if (loginForm) {
     });
 }
 
-// ---------- Sidebar tab switching ----------
+// Sidebar tabs
 function activateTab(tabName) {
     var links = document.querySelectorAll(".sidebar ul li a[data-tab]");
     for (var i = 0; i < links.length; i++) {
@@ -116,7 +116,7 @@ for (var t = 0; t < tabLinks.length; t++) {
     });
 }
 
-// Open the tab matching URL hash (for example after redirect to #leaves)
+// Tab from URL hash
 if (tabLinks.length > 0 && window.location.hash) {
     var hashTab = window.location.hash.substring(1);
     if (hashTab === "dashboard" || hashTab === "employees" || hashTab === "leaves" || hashTab === "attendance") {
@@ -124,7 +124,7 @@ if (tabLinks.length > 0 && window.location.hash) {
     }
 }
 
-// Highlight and focus the employee form when in edit mode (?edit=ID)
+// Focus edit form
 var empFormPanel = document.getElementById("empFormPanel");
 if (empFormPanel && empFormPanel.classList.contains("editing-mode")) {
     empFormPanel.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -134,7 +134,7 @@ if (empFormPanel && empFormPanel.classList.contains("editing-mode")) {
     }
 }
 
-// ---------- AJAX live employee search (safe DOM with createElement + textContent) ----------
+// Live employee search
 function renderEmployees(employees) {
     var tbody = document.getElementById("empTableBody");
     if (!tbody) return;
@@ -232,7 +232,7 @@ if (empSearch) {
     });
 }
 
-// ---------- AJAX leave Approve / Reject (JSON PUT to api/leaves.php) ----------
+// Leave approve or reject
 var leaveForms = document.querySelectorAll(".leave-action-form");
 for (var l = 0; l < leaveForms.length; l++) {
     leaveForms[l].addEventListener("submit", async function (e) {

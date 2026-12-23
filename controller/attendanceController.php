@@ -25,6 +25,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $empId = (int)$emp["id"];
     $today = getTodayAttendance($empId);
 
+    // Check in
     if ($action === "checkin") {
         if ($today) {
             $_SESSION["errors"] = ["You have already checked in today."];
@@ -33,6 +34,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         } else {
             $_SESSION["errors"] = ["Could not record check-in."];
         }
+    // Check out
     } elseif ($action === "checkout") {
         if (!$today) {
             $_SESSION["errors"] = ["Please check in first."];

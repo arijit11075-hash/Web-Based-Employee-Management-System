@@ -18,7 +18,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     $action = $_POST["action"] ?? "";
 
-    // ---------- DELETE ----------
+    // Delete
     if ($action === "delete") {
         $id = (int)($_POST["id"] ?? 0);
         $target = ($id > 0) ? getEmployeeById($id) : null;
@@ -35,7 +35,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         }
     }
 
-    // ---------- ADD or UPDATE ----------
+    // Add or update
     elseif ($action === "add" || $action === "update") {
         $id = (int)($_POST["id"] ?? 0);
         $existing = null;
@@ -60,7 +60,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $department = trim($_POST["department"] ?? "");
         $password   = $_POST["password"] ?? "";
 
-        // Supervisor can only assign to self; Manager chooses from valid supervisors
+        // Supervisors assign to self
         $supervisorId = null;
         if ($role === "supervisor") {
             $supervisorId = $userId;

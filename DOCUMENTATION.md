@@ -1,7 +1,7 @@
 # Employee Management System — Technical & Usage Documentation
 
 **Course:** CSC 3215 Web Technologies (Fall 2026-27)  
-**Architecture:** Multi-tier Plain-Function MVC (PHP, MySQLi Procedural, HTML5, CSS3, Vanilla JavaScript, JSON API)
+**Architecture:** Multi-tier Plain-Function MVC (PHP, MySQLi Object-Oriented, HTML5, CSS3, Vanilla JavaScript, JSON API)
 
 ---
 
@@ -47,7 +47,7 @@ All account passwords in `database.sql` are hashed using `password_hash(..., PAS
 
 - **Database Name:** `ems_db` (`utf8mb4` / `utf8mb4_unicode_ci`)
 - **Schema & Seed File:** `database.sql`
-- **Connection Module:** `model/db.php` (`connectDB()`, MySQLi procedural)
+- **Connection Module:** `model/db.php` (`connectDB()`, MySQLi object-oriented)
 - **Default Credentials:** Host `localhost`, User `root`, Password `""`, Database `ems_db`
 
 ### Tables
@@ -142,17 +142,17 @@ Unsupported HTTP methods return `405 Method Not Allowed`.
 
 | Member | Responsibility | Owned Files | Key Deliverables |
 |---|---|---|---|
-| **Md Zarif Azfar** | Database, Authentication, Security & Supervisor Module | `index.php`, `database.sql`, `model/db.php`, `model/session.php`, `model/userModel.php`, `controller/authController.php`, `view/login.php`, `view/supervisor.php` | Relational schema and foreign keys, procedural MySQLi connection (`utf8mb4`), bcrypt authentication, `session_regenerate_id(true)`, `HttpOnly`/`SameSite=Lax` cookies, CSRF helpers (`random_bytes` + `hash_equals`), 3-attempt server-side lockout, `last_email` cookie, `POST` logout, and Supervisor dashboard. |
-| **Arijit Chakraborty** | Manager Dashboard & Employee CRUD | `model/employeeModel.php`, `controller/employeeController.php`, `view/manager.php` | Prepared-statement employee CRUD, server-side validation (`trim`, regex, `FILTER_VALIDATE_EMAIL`, `in_array`, duplicate check), highlighted `?edit=ID` update mode with unchanged-submit detection, `POST` delete confirmation, unique `#EMP-` code generation, and database-driven stats cards. |
-| **Arijit Sarker Gital** | Employee Dashboard, Attendance & Leave Module | `model/leaveModel.php`, `model/attendanceModel.php`, `controller/leaveController.php`, `controller/attendanceController.php`, `view/employee.php`, `uploads/` | Employee profile summary, daily Check In / Check Out tracking and history, leave application validation (`FILTER_VALIDATE_INT` 1–30 days, reason 5–200 chars), optional `$_FILES` document upload (PDF/JPG/PNG, max 2 MB), pending leave cancellation, and ownership-checked approval/rejection logic. |
-| **Farzana Tahorin Limu Sarkar** | AJAX/JSON API, Live Search & UI Styling | `api/employees.php`, `api/leaves.php`, `script.js`, `style.css` | JSON REST endpoints with explicit column lists, CSRF header validation, role/ownership authorization, and standard HTTP status codes; `fetch()` live search with safe DOM rendering (`createElement` + `textContent`); asynchronous leave status updates; client-side login validation; hash-aware tabs; and responsive CSS theme. |
+| **MD Zarif Azfar** | Login, Session, Cookie, Database & Supervisor Page | `database.sql`, `index.php`, `model/db.php`, `model/session.php`, `model/userModel.php`, `controller/authController.php`, `view/login.php`, `view/supervisor.php` | Relational schema and foreign keys, object-oriented MySQLi connection (`new mysqli`, `utf8mb4`), bcrypt authentication, `session_regenerate_id(true)`, `HttpOnly`/`SameSite=Lax` cookies, CSRF helpers (`random_bytes` + `hash_equals`), 3-attempt server-side lockout, `last_email` cookie, `POST` logout, and team-scoped Supervisor dashboard. |
+| **Arijit Chakraborty** | Manager Dashboard, Add/Edit/Delete & Search | `view/manager.php`, `controller/employeeController.php`, `model/employeeModel.php`, `api/employees.php` | Prepared-statement employee CRUD, server-side validation (`trim`, regex, `FILTER_VALIDATE_EMAIL`, `in_array`, duplicate check), highlighted `?edit=ID` update mode with unchanged-submit detection, `POST` delete confirmation, unique `#EMP-` code generation, live search, DB stats cards, and employee JSON API. |
+| **Farzana Tahorin Limu Sarkar** | Employee Profile, Attendance & Design | `view/employee.php` (lines 82–164), `controller/attendanceController.php`, `model/attendanceModel.php`, `style.css`, `script.js` | Employee profile summary, daily Check In / Check Out tracking and history, responsive CSS theme, client-side login validation, hash-aware tabs, and `fetch()` AJAX UI handlers. |
+| **Arijit Sarker Gital** | Employee Leave & File Upload | `view/employee.php` (line 166 onward), `controller/leaveController.php`, `model/leaveModel.php`, `api/leaves.php`, `uploads/` | Leave application validation (`FILTER_VALIDATE_INT` 1–30 days, reason 5–200 chars), optional `$_FILES` document upload (PDF/JPG/PNG, max 2 MB), pending leave cancellation, ownership-checked approval/rejection logic, and leave JSON API. |
 
 ---
 
 ## 8. Architecture & Security Summary
 
 - **MVC Separation:** Models contain data access only (no HTML); views handle presentation only (no SQL); controllers coordinate validation, authorization, and Post/Redirect/Get redirects.
-- **Database Consistency:** Single MySQLi procedural style across the entire codebase, with prepared statements for all parameterized queries (including `LIKE` searches).
+- **Database Consistency:** Single MySQLi object-oriented style across the entire codebase, with prepared statements for all parameterized queries (including `LIKE` searches).
 - **Zero External Dependencies:** Built strictly with native PHP, MySQL, HTML, CSS, and vanilla JavaScript (no frameworks, Composer packages, or third-party CDNs).
 - **Defense in Depth:** Prepared statements (SQLi), `htmlspecialchars()` & `textContent` (XSS), `password_hash()` / `password_verify()` (credential storage), `session_regenerate_id(true)` + `HttpOnly`/`SameSite=Lax` (session protection; `Secure` enabled automatically over HTTPS), CSRF tokens (form & API write protection), and server-side RBAC/ownership checks (`401` / `403`).
 

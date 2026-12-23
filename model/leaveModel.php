@@ -1,7 +1,7 @@
 <?php
 require_once "db.php";
 
-// ADD leave request
+// Add
 function addLeaveRequest($leave)
 {
     $conn = connectDB();
@@ -9,20 +9,19 @@ function addLeaveRequest($leave)
     $days  = (int)$leave["days"];
     $doc   = $leave["document_name"] !== "" ? $leave["document_name"] : null;
 
-    $stmt = mysqli_prepare(
-        $conn,
+    $stmt = $conn->prepare(
         "INSERT INTO leave_requests (employee_id, days, reason, document_name, status) VALUES (?, ?, ?, ?, 'Pending')"
     );
-    mysqli_stmt_bind_param($stmt, "iiss", $empId, $days, $leave["reason"], $doc);
-    $ok = mysqli_stmt_execute($stmt);
-    $newId = mysqli_insert_id($conn);
+    $stmt->bind_param("iiss", $empId, $days, $leave["reason"], $doc);
+    $ok = $stmt->execute();
+    $newId = $conn->insert_id;
 
-    mysqli_stmt_close($stmt);
-    mysqli_close($conn);
+    $stmt->close();
+    $conn->close();
     return $ok ? $newId : false;
 }
 
-// VIEW ALL leaves (for Manager)
+// View all
 function getAllLeaves()
 {
     $conn = connectDB();
@@ -31,18 +30,18 @@ function getAllLeaves()
          . "FROM leave_requests l "
          . "JOIN employees e ON l.employee_id = e.id "
          . "ORDER BY l.id DESC";
-    $result = mysqli_query($conn, $sql);
+    $result = $conn->query($sql);
 
     $leaves = [];
-    while ($row = mysqli_fetch_assoc($result)) {
+    while ($row = $result->fetch_assoc()) {
         $leaves[] = $row;
     }
 
-    mysqli_close($conn);
+    $conn->close();
     return $leaves;
 }
 
-// VIEW leaves for a Supervisor's assigned team
+// View by supervisor
 function getLeavesBySupervisor($supervisorId)
 {
     $conn = connectDB();
@@ -52,22 +51,22 @@ function getLeavesBySupervisor($supervisorId)
          . "JOIN employees e ON l.employee_id = e.id "
          . "WHERE e.supervisor_id = ? "
          . "ORDER BY l.id DESC";
-    $stmt = mysqli_prepare($conn, $sql);
-    mysqli_stmt_bind_param($stmt, "i", $supervisorId);
-    mysqli_stmt_execute($stmt);
-    $result = mysqli_stmt_get_result($stmt);
+    $stmt = $conn->prepare($sql);
+    $stmt->bind_param("i", $supervisorId);
+    $stmt->execute();
+    $result = $stmt->get_result();
 
     $leaves = [];
-    while ($row = mysqli_fetch_assoc($result)) {
+    while ($row = $result->fetch_assoc()) {
         $leaves[] = $row;
     }
 
-    mysqli_stmt_close($stmt);
-    mysqli_close($conn);
+    $stmt->close();
+    $conn->close();
     return $leaves;
 }
 
-// VIEW leaves for one Employee
+// View by employee
 function getLeavesByEmployee($employeeId)
 {
     $conn = connectDB();
@@ -75,22 +74,22 @@ function getLeavesByEmployee($employeeId)
          . "FROM leave_requests l "
          . "WHERE l.employee_id = ? "
          . "ORDER BY l.id DESC";
-    $stmt = mysqli_prepare($conn, $sql);
-    mysqli_stmt_bind_param($stmt, "i", $employeeId);
-    mysqli_stmt_execute($stmt);
-    $result = mysqli_stmt_get_result($stmt);
+    $stmt = $conn->prepare($sql);
+    $stmt->bind_param("i", $employeeId);
+    $stmt->execute();
+    $result = $stmt->get_result();
 
     $leaves = [];
-    while ($row = mysqli_fetch_assoc($result)) {
+    while ($row = $result->fetch_assoc()) {
         $leaves[] = $row;
     }
 
-    mysqli_stmt_close($stmt);
-    mysqli_close($conn);
+    $stmt->close();
+    $conn->close();
     return $leaves;
 }
 
-// VIEW ONE leave with employee ownership info
+// View one
 function getLeaveById($id)
 {
     $conn = connectDB();
@@ -99,41 +98,41 @@ function getLeaveById($id)
          . "FROM leave_requests l "
          . "JOIN employees e ON l.employee_id = e.id "
          . "WHERE l.id = ?";
-    $stmt = mysqli_prepare($conn, $sql);
-    mysqli_stmt_bind_param($stmt, "i", $id);
-    mysqli_stmt_execute($stmt);
-    $result = mysqli_stmt_get_result($stmt);
-    $leave = mysqli_fetch_assoc($result);
+    $stmt = $conn->prepare($sql);
+    $stmt->bind_param("i", $id);
+    $stmt->execute();
+    $result = $stmt->get_result();
+    $leave = $result->fetch_assoc();
 
-    mysqli_stmt_close($stmt);
-    mysqli_close($conn);
+    $stmt->close();
+    $conn->close();
     return $leave;
 }
 
-// UPDATE leave status (Approved or Rejected)
+// Update status
 function updateLeaveStatus($id, $status)
 {
     $conn = connectDB();
-    $stmt = mysqli_prepare($conn, "UPDATE leave_requests SET status = ? WHERE id = ?");
-    mysqli_stmt_bind_param($stmt, "si", $status, $id);
-    $ok = mysqli_stmt_execute($stmt);
+    $stmt = $conn->prepare("UPDATE leave_requests SET status = ? WHERE id = ?");
+    $stmt->bind_param("si", $status, $id);
+    $ok = $stmt->execute();
 
-    mysqli_stmt_close($stmt);
-    mysqli_close($conn);
+    $stmt->close();
+    $conn->close();
     return $ok;
 }
 
-// DELETE pending leave request
+// Delete pending
 function deleteLeaveRequest($id)
 {
     $conn = connectDB();
-    $stmt = mysqli_prepare($conn, "DELETE FROM leave_requests WHERE id = ? AND status = 'Pending'");
-    mysqli_stmt_bind_param($stmt, "i", $id);
-    $ok = mysqli_stmt_execute($stmt);
-    $affected = mysqli_stmt_affected_rows($stmt);
+    $stmt = $conn->prepare("DELETE FROM leave_requests WHERE id = ? AND status = 'Pending'");
+    $stmt->bind_param("i", $id);
+    $ok = $stmt->execute();
+    $affected = $stmt->affected_rows;
 
-    mysqli_stmt_close($stmt);
-    mysqli_close($conn);
+    $stmt->close();
+    $conn->close();
     return $ok && $affected > 0;
 }
 ?>

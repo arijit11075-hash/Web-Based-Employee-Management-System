@@ -17,7 +17,7 @@ if (isset($_GET["edit"])) {
     $editId = (int)$_GET["edit"];
     if ($editId > 0) {
         $candidate = getEmployeeById($editId);
-        // Only allow editing members of this supervisor's own team
+        // Own team only
         if ($candidate && (int)$candidate["supervisor_id"] === $supervisorId) {
             $editEmp = $candidate;
         }

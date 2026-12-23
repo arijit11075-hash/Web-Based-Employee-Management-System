@@ -4,14 +4,14 @@ require_once "db.php";
 function getUserByEmail($email)
 {
     $conn = connectDB();
-    $stmt = mysqli_prepare($conn, "SELECT id, name, email, password, role FROM users WHERE email = ?");
-    mysqli_stmt_bind_param($stmt, "s", $email);
-    mysqli_stmt_execute($stmt);
-    $result = mysqli_stmt_get_result($stmt);
-    $user = mysqli_fetch_assoc($result);
+    $stmt = $conn->prepare("SELECT id, name, email, password, role FROM users WHERE email = ?");
+    $stmt->bind_param("s", $email);
+    $stmt->execute();
+    $result = $stmt->get_result();
+    $user = $result->fetch_assoc();
 
-    mysqli_stmt_close($stmt);
-    mysqli_close($conn);
+    $stmt->close();
+    $conn->close();
 
     return $user;
 }
@@ -19,14 +19,14 @@ function getUserByEmail($email)
 function getUserById($id)
 {
     $conn = connectDB();
-    $stmt = mysqli_prepare($conn, "SELECT id, name, email, role FROM users WHERE id = ?");
-    mysqli_stmt_bind_param($stmt, "i", $id);
-    mysqli_stmt_execute($stmt);
-    $result = mysqli_stmt_get_result($stmt);
-    $user = mysqli_fetch_assoc($result);
+    $stmt = $conn->prepare("SELECT id, name, email, role FROM users WHERE id = ?");
+    $stmt->bind_param("i", $id);
+    $stmt->execute();
+    $result = $stmt->get_result();
+    $user = $result->fetch_assoc();
 
-    mysqli_stmt_close($stmt);
-    mysqli_close($conn);
+    $stmt->close();
+    $conn->close();
 
     return $user;
 }
@@ -44,7 +44,7 @@ function checkLogin($email, $password, $role)
         return null;
     }
 
-    // Do not return the password hash outside this function
+    // Exclude password hash
     return [
         "id"    => (int)$user["id"],
         "name"  => $user["name"],
@@ -57,18 +57,18 @@ function emailExists($email, $excludeUserId = 0)
 {
     $conn = connectDB();
     if ($excludeUserId > 0) {
-        $stmt = mysqli_prepare($conn, "SELECT id FROM users WHERE email = ? AND id != ?");
-        mysqli_stmt_bind_param($stmt, "si", $email, $excludeUserId);
+        $stmt = $conn->prepare("SELECT id FROM users WHERE email = ? AND id != ?");
+        $stmt->bind_param("si", $email, $excludeUserId);
     } else {
-        $stmt = mysqli_prepare($conn, "SELECT id FROM users WHERE email = ?");
-        mysqli_stmt_bind_param($stmt, "s", $email);
+        $stmt = $conn->prepare("SELECT id FROM users WHERE email = ?");
+        $stmt->bind_param("s", $email);
     }
-    mysqli_stmt_execute($stmt);
-    $result = mysqli_stmt_get_result($stmt);
-    $row = mysqli_fetch_assoc($result);
+    $stmt->execute();
+    $result = $stmt->get_result();
+    $row = $result->fetch_assoc();
 
-    mysqli_stmt_close($stmt);
-    mysqli_close($conn);
+    $stmt->close();
+    $conn->close();
 
     return $row !== null;
 }
@@ -76,13 +76,13 @@ function emailExists($email, $excludeUserId = 0)
 function getSupervisors()
 {
     $conn = connectDB();
-    $result = mysqli_query($conn, "SELECT id, name, email FROM users WHERE role = 'supervisor' ORDER BY name ASC");
+    $result = $conn->query("SELECT id, name, email FROM users WHERE role = 'supervisor' ORDER BY name ASC");
     $supervisors = [];
-    while ($row = mysqli_fetch_assoc($result)) {
+    while ($row = $result->fetch_assoc()) {
         $supervisors[] = $row;
     }
 
-    mysqli_close($conn);
+    $conn->close();
     return $supervisors;
 }
 ?>
