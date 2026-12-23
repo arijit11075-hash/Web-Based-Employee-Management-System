@@ -1,7 +1,7 @@
 # Employee Management System — Technical & Usage Documentation
 
 **Course:** CSC 3215 Web Technologies (Fall 2026-27)  
-**Architecture:** Multi-tier Plain-Function MVC (PHP, MySQLi Object-Oriented, HTML5, CSS3, Vanilla JavaScript, JSON API)
+**Architecture:** Multi-tier Plain-Function MVC (PHP, MySQLi Object-Oriented, HTML5, CSS3, Vanilla JavaScript)
 
 ---
 
@@ -12,16 +12,12 @@
 |---|---|---|
 | Web Application | `http://127.0.0.1:8080/` | Login entry point and role-based dashboards |
 | Database & Log Viewer | `http://127.0.0.1:8081/` | Read-only local preview of `ems_db` tables and server logs (not part of deployment) |
-| Employees API | `http://127.0.0.1:8080/api/employees.php` | Role-scoped JSON REST endpoint for employee records |
-| Leaves API | `http://127.0.0.1:8080/api/leaves.php` | Role-scoped JSON REST endpoint for leave requests |
 
 ### XAMPP Deployment (`htdocs/ems/`)
 | Service | URL |
 |---|---|
 | Web Application | `http://localhost/ems/` |
 | phpMyAdmin | `http://localhost/phpmyadmin` |
-| Employees API | `http://localhost/ems/api/employees.php` |
-| Leaves API | `http://localhost/ems/api/leaves.php` |
 
 ---
 
@@ -90,23 +86,18 @@ SELECT id, employee_id, att_date, check_in, check_out, status FROM attendance;
 
 ---
 
-## 5. API Endpoint Reference
+## 5. Form Action & Search Reference
 
-All endpoints respond with `Content-Type: application/json`, return explicit column projections (never `SELECT *` or password hashes), require an authenticated PHP session (`401`), and enforce `X-CSRF-Token` validation (`403`) on `POST`, `PUT`, and `DELETE` requests.
+All state-changing actions use `POST` forms protected with a hidden `csrf` token (`hash_equals()`), validate input server-side, store flash messages in `$_SESSION`, and redirect via Post/Redirect/Get (`header("Location: ..."); exit();`). Employee search uses a `GET` query parameter (`?q=`) backed by a prepared `LIKE` query in `searchEmployees()`.
 
-| Method | Endpoint | Allowed Roles | Description | Status Codes |
-|---|---|---|---|---|
-| `GET` | `/api/employees.php` | All (role-scoped) | List employees (`?q=` prepared `LIKE` search) | `200`, `401`, `500` |
-| `GET` | `/api/employees.php?id={id}` | Manager, owning Supervisor, self Employee | Fetch single employee record | `200`, `400`, `401`, `403`, `404` |
-| `POST` | `/api/employees.php` | Manager, Supervisor | Create employee + user account (JSON body) | `201`, `400`, `401`, `403`, `500` |
-| `PUT` | `/api/employees.php?id={id}` | Manager, owning Supervisor | Update employee record (JSON body) | `200`, `400`, `401`, `403`, `404` |
-| `DELETE` | `/api/employees.php?id={id}` | Manager, owning Supervisor | Delete employee and linked user account | `204`, `400`, `401`, `403`, `404` |
-| `GET` | `/api/leaves.php` | All (role-scoped) | List leave requests | `200`, `401`, `500` |
-| `GET` | `/api/leaves.php?id={id}` | Manager, owning Supervisor, self Employee | Fetch single leave request | `200`, `400`, `401`, `403`, `404` |
-| `POST` | `/api/leaves.php` | Employee | Submit a leave request (JSON body) | `201`, `400`, `401`, `403`, `500` |
-| `PUT` | `/api/leaves.php?id={id}` | Manager, owning Supervisor | Update leave status (`Approved` / `Rejected`) | `200`, `400`, `401`, `403`, `404` |
-
-Unsupported HTTP methods return `405 Method Not Allowed`.
+| Action / Route | Method | Allowed Roles | Handler |
+|---|---|---|---|
+| Login / Logout | `POST` | Public / Logged in | `controller/authController.php` |
+| Search employees (`?q=`) | `GET` | Manager, Supervisor (team-scoped) | `view/manager.php`, `view/supervisor.php` |
+| Add / Update / Delete employee | `POST` | Manager, Supervisor (team-scoped) | `controller/employeeController.php` |
+| Apply / Cancel leave | `POST` | Employee | `controller/leaveController.php` |
+| Approve / Reject leave | `POST` | Manager, owning Supervisor | `controller/leaveController.php` |
+| Check In / Check Out | `POST` | Employee | `controller/attendanceController.php` |
 
 ---
 
@@ -121,20 +112,20 @@ Unsupported HTTP methods return `405 Method Not Allowed`.
    - Add a new employee and confirm server-side validation, unique `#EMP-` code assignment, and bcrypt hashing in `users`.
    - Click **Edit** on a row → form enters highlighted edit mode, auto-scrolls, focuses **Name**, and blocks unchanged submissions.
    - Update a field and verify persistence in `ems_db`.
-   - Test live search (`#empSearch`) using `fetch()` without page reload.
+   - Search using `#empSearch` (`GET manager.php?q=...`) via prepared `LIKE` statement.
    - Delete a test employee via the CSRF-protected `POST` delete form.
 3. **Supervisor Workflow (`zaryifs@gmail.com`)**
    - Verify visibility is restricted strictly to assigned team members and their leave requests.
-   - Approve or reject a leave request and confirm live status badge and pending counter updates via `PUT /api/leaves.php`.
+   - Approve or reject a leave request via CSRF-protected `POST` to `controller/leaveController.php`.
 4. **Employee Workflow (`rahim@company.com`)**
    - Verify profile details, assigned supervisor, daily Check In / Check Out (one per day), and attendance history.
    - Submit a leave request with an optional supporting document (`PDF`/`JPG`/`PNG`, max 2 MB); verify disallowed file types (e.g., `.php`) are rejected; cancel a `Pending` leave request.
 5. **Security Verification**
-   - Access `api/employees.php` after logout → returns `401 Unauthorized`.
+   - Access `view/manager.php` after logout → redirects to `login.php` (`302`).
    - Access `view/manager.php` while signed in as Employee → returns `403 Forbidden`.
-   - Search `' OR '1'='1` in `#empSearch` → returns `[]` (prepared statement mitigates SQL injection).
-   - Submit `<script>alert(1)</script>` in a text field → escaped safely as literal text via `htmlspecialchars()` / `textContent`.
-   - Confirm `users.password` contains `$2y$` bcrypt hashes and API responses omit password fields.
+   - Search `' OR '1'='1` in `#empSearch` → shows no matching rows (prepared statement mitigates SQL injection).
+   - Submit `<script>alert(1)</script>` in a text field → escaped safely as literal text via `htmlspecialchars()`.
+   - Confirm `users.password` contains `$2y$` bcrypt hashes.
 
 ---
 
@@ -143,9 +134,9 @@ Unsupported HTTP methods return `405 Method Not Allowed`.
 | Member | Responsibility | Owned Files | Key Deliverables |
 |---|---|---|---|
 | **MD Zarif Azfar** | Login, Session, Cookie, Database & Supervisor Page | `database.sql`, `index.php`, `model/db.php`, `model/session.php`, `model/userModel.php`, `controller/authController.php`, `view/login.php`, `view/supervisor.php` | Relational schema and foreign keys, object-oriented MySQLi connection (`new mysqli`, `utf8mb4`), bcrypt authentication, `session_regenerate_id(true)`, `HttpOnly`/`SameSite=Lax` cookies, CSRF helpers (`random_bytes` + `hash_equals`), 3-attempt server-side lockout, `last_email` cookie, `POST` logout, and team-scoped Supervisor dashboard. |
-| **Arijit Chakraborty** | Manager Dashboard, Add/Edit/Delete & Search | `view/manager.php`, `controller/employeeController.php`, `model/employeeModel.php`, `api/employees.php` | Prepared-statement employee CRUD, server-side validation (`trim`, regex, `FILTER_VALIDATE_EMAIL`, `in_array`, duplicate check), highlighted `?edit=ID` update mode with unchanged-submit detection, `POST` delete confirmation, unique `#EMP-` code generation, live search, DB stats cards, and employee JSON API. |
-| **Farzana Tahorin Limu Sarkar** | Employee Profile, Attendance & Design | `view/employee.php` (lines 82–164), `controller/attendanceController.php`, `model/attendanceModel.php`, `style.css`, `script.js` | Employee profile summary, daily Check In / Check Out tracking and history, responsive CSS theme, client-side login validation, hash-aware tabs, and `fetch()` AJAX UI handlers. |
-| **Arijit Sarker Gital** | Employee Leave & File Upload | `view/employee.php` (line 166 onward), `controller/leaveController.php`, `model/leaveModel.php`, `api/leaves.php`, `uploads/` | Leave application validation (`FILTER_VALIDATE_INT` 1–30 days, reason 5–200 chars), optional `$_FILES` document upload (PDF/JPG/PNG, max 2 MB), pending leave cancellation, ownership-checked approval/rejection logic, and leave JSON API. |
+| **Arijit Chakraborty** | Manager Dashboard, Add/Edit/Delete & Search | `view/manager.php`, `controller/employeeController.php`, `model/employeeModel.php` | Prepared-statement employee CRUD, server-side validation (`trim`, regex, `FILTER_VALIDATE_EMAIL`, `in_array`, duplicate check), highlighted `?edit=ID` update mode with unchanged-submit detection, `POST` delete confirmation, unique `#EMP-` code generation, prepared `LIKE` search, and DB stats cards. |
+| **Farzana Tahorin Limu Sarkar** | Employee Profile, Attendance & Design | `view/employee.php` (lines 82–164), `controller/attendanceController.php`, `model/attendanceModel.php`, `style.css`, `script.js` | Employee profile summary, daily Check In / Check Out tracking and history, responsive CSS theme, client-side login validation, hash-aware tabs, and edit-form focus. |
+| **Arijit Sarker Gital** | Employee Leave & File Upload | `view/employee.php` (line 166 onward), `controller/leaveController.php`, `model/leaveModel.php`, `uploads/` | Leave application validation (`FILTER_VALIDATE_INT` 1–30 days, reason 5–200 chars), optional `$_FILES` document upload (PDF/JPG/PNG, max 2 MB), pending leave cancellation, and ownership-checked approval/rejection logic. |
 
 ---
 
@@ -154,7 +145,7 @@ Unsupported HTTP methods return `405 Method Not Allowed`.
 - **MVC Separation:** Models contain data access only (no HTML); views handle presentation only (no SQL); controllers coordinate validation, authorization, and Post/Redirect/Get redirects.
 - **Database Consistency:** Single MySQLi object-oriented style across the entire codebase, with prepared statements for all parameterized queries (including `LIKE` searches).
 - **Zero External Dependencies:** Built strictly with native PHP, MySQL, HTML, CSS, and vanilla JavaScript (no frameworks, Composer packages, or third-party CDNs).
-- **Defense in Depth:** Prepared statements (SQLi), `htmlspecialchars()` & `textContent` (XSS), `password_hash()` / `password_verify()` (credential storage), `session_regenerate_id(true)` + `HttpOnly`/`SameSite=Lax` (session protection; `Secure` enabled automatically over HTTPS), CSRF tokens (form & API write protection), and server-side RBAC/ownership checks (`401` / `403`).
+- **Defense in Depth:** Prepared statements (SQLi), `htmlspecialchars()` (XSS), `password_hash()` / `password_verify()` (credential storage), `session_regenerate_id(true)` + `HttpOnly`/`SameSite=Lax` (session protection; `Secure` enabled automatically over HTTPS), CSRF tokens (`POST` form protection), and server-side RBAC/ownership checks (`302` / `403`).
 
 ---
 
@@ -164,6 +155,6 @@ Unsupported HTTP methods return `405 Method Not Allowed`.
 |---|---|
 | Updated CSS/JS not reflected | Perform a hard refresh (`Ctrl+Shift+R`) in Chrome. |
 | Login temporarily locked | Triggered after 3 failed attempts; wait 60 seconds for expiry. |
-| API returns `401 Please log in` | No active session cookie in the browser; sign in at the main app first. |
+| Redirected back to `login.php` | No active session cookie in the browser; sign in again first. |
 | Dashboard returns `403 Forbidden` | Current account role lacks permission; sign out and use an authorized account. |
 | Chrome DevTools MCP fails to connect | Ensure `nodejs`/`npm` are installed and remote debugging is enabled at `chrome://inspect/#remote-debugging`. |

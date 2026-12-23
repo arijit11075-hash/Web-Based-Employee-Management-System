@@ -7,8 +7,9 @@ requireRole(["supervisor"], "login.php");
 
 $csrf = getCsrfToken();
 $supervisorId = (int)$_SESSION["user_id"];
+$q = trim($_GET["q"] ?? "");
 $stats = getDashboardStats($supervisorId);
-$employees = getEmployeesBySupervisor($supervisorId);
+$employees = ($q !== "") ? searchEmployees($q, $supervisorId) : getEmployeesBySupervisor($supervisorId);
 $leaves = getLeavesBySupervisor($supervisorId);
 $departments = getAllowedDepartments();
 
@@ -33,12 +34,11 @@ unset($_SESSION["errors"], $_SESSION["success"]);
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="csrf-token" content="<?php echo htmlspecialchars($csrf); ?>">
     <title>Supervisor Dashboard - Employee Management System</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="../style.css">
 </head>
-<body class="dashboard-body" data-role="supervisor">
+<body class="dashboard-body">
 
     <aside class="sidebar">
         <h2>Supervisor Panel</h2>
@@ -79,8 +79,6 @@ unset($_SESSION["errors"], $_SESSION["success"]);
         <?php if ($success !== ""): ?>
             <div class="alert alert-success"><?php echo htmlspecialchars($success); ?></div>
         <?php endif; ?>
-
-        <div id="ajaxMessage" class="alert hidden"></div>
 
         <!-- Stats Cards Section -->
         <section id="statsBox" class="stats-container">
@@ -160,9 +158,14 @@ unset($_SESSION["errors"], $_SESSION["success"]);
 
             <div class="table-header">
                 <h2>Assigned Team Members</h2>
-                <div class="search-bar">
-                    <input type="text" id="empSearch" placeholder="Live search team members...">
-                </div>
+                <form action="supervisor.php" method="GET" class="search-bar">
+                    <input type="text" name="q" id="empSearch" placeholder="Search team members..."
+                           value="<?php echo htmlspecialchars($q); ?>">
+                    <button type="submit" class="add-btn">Search</button>
+                    <?php if ($q !== ""): ?>
+                        <a href="supervisor.php" class="action-btn cancel">Clear</a>
+                    <?php endif; ?>
+                </form>
             </div>
             <div class="table-scroll">
                 <table>
@@ -231,25 +234,19 @@ unset($_SESSION["errors"], $_SESSION["success"]);
                                     <td><?php echo (int)$lv["days"]; ?> Day(s)</td>
                                     <td><?php echo htmlspecialchars($lv["reason"]); ?></td>
                                     <td><?php echo $lv["document_name"] ? htmlspecialchars($lv["document_name"]) : "None"; ?></td>
-                                    <td class="leave-status">
+                                    <td>
                                         <span class="badge badge-<?php echo strtolower($lv["status"]); ?>">
                                             <?php echo htmlspecialchars($lv["status"]); ?>
                                         </span>
                                     </td>
                                     <td>
-                                        <form action="../controller/leaveController.php" method="POST"
-                                              class="inline-form leave-action-form"
-                                              data-leave-id="<?php echo (int)$lv["id"]; ?>"
-                                              data-status="Approved">
+                                        <form action="../controller/leaveController.php" method="POST" class="inline-form">
                                             <input type="hidden" name="csrf" value="<?php echo htmlspecialchars($csrf); ?>">
                                             <input type="hidden" name="action" value="approve">
                                             <input type="hidden" name="id" value="<?php echo (int)$lv["id"]; ?>">
                                             <button type="submit" class="action-btn edit">Approve</button>
                                         </form>
-                                        <form action="../controller/leaveController.php" method="POST"
-                                              class="inline-form leave-action-form"
-                                              data-leave-id="<?php echo (int)$lv["id"]; ?>"
-                                              data-status="Rejected">
+                                        <form action="../controller/leaveController.php" method="POST" class="inline-form">
                                             <input type="hidden" name="csrf" value="<?php echo htmlspecialchars($csrf); ?>">
                                             <input type="hidden" name="action" value="reject">
                                             <input type="hidden" name="id" value="<?php echo (int)$lv["id"]; ?>">
