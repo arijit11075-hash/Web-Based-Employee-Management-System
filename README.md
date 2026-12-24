@@ -32,17 +32,11 @@ Web-Based-Employee-Management-System/
 │   ├── employeeController.php       # Add, update, delete employee with validation
 │   ├── leaveController.php          # Apply (+ upload), approve/reject, cancel
 │   └── attendanceController.php     # Employee check-in and check-out actions
-├── view/
-│   ├── login.php                    # Login form (cookie-filled email, CSRF token)
-│   ├── manager.php                  # Manager dashboard (stats, CRUD, search, leaves)
-│   ├── supervisor.php               # Supervisor dashboard (team stats, CRUD, leaves)
-│   └── employee.php                 # Employee dashboard (profile, attendance, leave)
-├── docs/
-│   ├── er_diagram.png               # ER diagram image generated from database.sql
-│   ├── er_diagram.svg               # Vector ER diagram
-│   ├── ER_DIAGRAM.md                # Mermaid ER diagram and constraints
-│   └── CO4_Project_Evaluation_Sheet_Zarif.docx  # Filled CO4 evaluation sheet
-└── recordings/                      # Verification recordings
+└── view/
+    ├── login.php                    # Login form (cookie-filled email, CSRF token)
+    ├── manager.php                  # Manager dashboard (stats, CRUD, search, leaves)
+    ├── supervisor.php               # Supervisor dashboard (team stats, CRUD, leaves)
+    └── employee.php                 # Employee dashboard (profile, attendance, leave)
 ```
 
 ## Setup (XAMPP)
@@ -75,9 +69,9 @@ All passwords in `database.sql` are hashed using `password_hash(..., PASSWORD_DE
 - **CSRF Protection**: `bin2hex(random_bytes(32))` and `hash_equals()` on every `POST` form.
 - **Access Control**: Role and ownership checks on every view and controller (`302` redirect if not logged in, `403` if unauthorized).
 
-## Database Diagram
+## Database Schema
 
-See [docs/er_diagram.png](docs/er_diagram.png) and [docs/ER_DIAGRAM.md](docs/ER_DIAGRAM.md) for the exact 4-table `ems_db` schema (`users`, `employees`, `leave_requests`, `attendance`) with primary keys, foreign keys, `UNIQUE` constraints, `DEFAULT` values, and `ON DELETE` rules.
+`database.sql` defines 4 normalized tables in `ems_db` (`utf8mb4`): `users`, `employees`, `leave_requests`, and `attendance` with primary keys, foreign keys (`ON DELETE CASCADE` / `ON DELETE SET NULL`), `UNIQUE` constraints (including `uniq_emp_date(employee_id, att_date)`), and `DEFAULT` values.
 
 ## Team Members & Module Split
 

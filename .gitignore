@@ -1,8 +1,7 @@
 Webtech/
 uploads/*
 !uploads/.gitkeep
-docs/Zarif_Code_LineByLine_and_Viva.*
-docs/CO4_Project_Evaluation_Sheet_Zarif.pdf
+docs/
 *.aux
 *.log
 *.out
