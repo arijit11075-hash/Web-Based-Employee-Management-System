@@ -1,75 +1,75 @@
 <?php
 require_once "db.php";
 
+// Today's attendance
 function getTodayAttendance($employeeId)
 {
     $conn = connectDB();
-    $stmt = mysqli_prepare(
-        $conn,
+    $stmt = $conn->prepare(
         "SELECT id, employee_id, att_date, check_in, check_out, status "
         . "FROM attendance WHERE employee_id = ? AND att_date = CURDATE()"
     );
-    mysqli_stmt_bind_param($stmt, "i", $employeeId);
-    mysqli_stmt_execute($stmt);
-    $result = mysqli_stmt_get_result($stmt);
-    $row = mysqli_fetch_assoc($result);
+    $stmt->bind_param("i", $employeeId);
+    $stmt->execute();
+    $result = $stmt->get_result();
+    $row = $result->fetch_assoc();
 
-    mysqli_stmt_close($stmt);
-    mysqli_close($conn);
+    $stmt->close();
+    $conn->close();
     return $row;
 }
 
+// Check in
 function checkInEmployee($employeeId)
 {
     $conn = connectDB();
-    $stmt = mysqli_prepare(
-        $conn,
+    $stmt = $conn->prepare(
         "INSERT INTO attendance (employee_id, att_date, check_in, status) VALUES (?, CURDATE(), CURTIME(), 'Present')"
     );
-    mysqli_stmt_bind_param($stmt, "i", $employeeId);
-    $ok = mysqli_stmt_execute($stmt);
+    $stmt->bind_param("i", $employeeId);
+    $ok = $stmt->execute();
 
-    mysqli_stmt_close($stmt);
-    mysqli_close($conn);
+    $stmt->close();
+    $conn->close();
     return $ok;
 }
 
+// Check out
 function checkOutEmployee($employeeId)
 {
     $conn = connectDB();
-    $stmt = mysqli_prepare(
-        $conn,
+    $stmt = $conn->prepare(
         "UPDATE attendance SET check_out = CURTIME() "
         . "WHERE employee_id = ? AND att_date = CURDATE() AND check_out IS NULL"
     );
-    mysqli_stmt_bind_param($stmt, "i", $employeeId);
-    $ok = mysqli_stmt_execute($stmt);
-    $affected = mysqli_stmt_affected_rows($stmt);
+    $stmt->bind_param("i", $employeeId);
+    $ok = $stmt->execute();
+    $affected = $stmt->affected_rows;
 
-    mysqli_stmt_close($stmt);
-    mysqli_close($conn);
+    $stmt->close();
+    $conn->close();
     return $ok && $affected > 0;
 }
 
+// Recent attendance history
 function getAttendanceByEmployee($employeeId)
 {
     $conn = connectDB();
-    $stmt = mysqli_prepare(
-        $conn,
+    $stmt = $conn->prepare(
         "SELECT id, att_date, check_in, check_out, status "
         . "FROM attendance WHERE employee_id = ? ORDER BY att_date DESC LIMIT 30"
     );
-    mysqli_stmt_bind_param($stmt, "i", $employeeId);
-    mysqli_stmt_execute($stmt);
-    $result = mysqli_stmt_get_result($stmt);
+    $stmt->bind_param("i", $employeeId);
+    $stmt->execute();
+    $result = $stmt->get_result();
 
     $rows = [];
-    while ($row = mysqli_fetch_assoc($result)) {
+    while ($row = $result->fetch_assoc()) {
         $rows[] = $row;
     }
 
-    mysqli_stmt_close($stmt);
-    mysqli_close($conn);
+    $stmt->close();
+    $conn->close();
     return $rows;
 }
 ?>

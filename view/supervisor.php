@@ -7,9 +7,9 @@ requireRole(["supervisor"], "login.php");
 
 $csrf = getCsrfToken();
 $supervisorId = (int)$_SESSION["user_id"];
+$q = trim($_GET["q"] ?? "");
 $stats = getDashboardStats($supervisorId);
-$q = trim($_GET["q"] ?? "");          // search text from the URL
-$employees = getEmployeesBySupervisor($supervisorId, $q);
+$employees = ($q !== "") ? searchEmployees($q, $supervisorId) : getEmployeesBySupervisor($supervisorId);
 $leaves = getLeavesBySupervisor($supervisorId);
 $departments = getAllowedDepartments();
 
@@ -18,7 +18,7 @@ if (isset($_GET["edit"])) {
     $editId = (int)$_GET["edit"];
     if ($editId > 0) {
         $candidate = getEmployeeById($editId);
-        // Only allow editing members of this supervisor's own team
+        // Own team only
         if ($candidate && (int)$candidate["supervisor_id"] === $supervisorId) {
             $editEmp = $candidate;
         }
@@ -158,12 +158,14 @@ unset($_SESSION["errors"], $_SESSION["success"]);
 
             <div class="table-header">
                 <h2>Assigned Team Members</h2>
-                <div class="search-bar">
-                    <form action="supervisor.php#employees" method="GET">
-                        <input type="text" name="q" placeholder="Search by name" value="<?php echo htmlspecialchars($q); ?>">
-                        <button type="submit" class="add-btn">Search</button>
-                    </form>
-                </div>
+                <form action="supervisor.php" method="GET" class="search-bar">
+                    <input type="text" name="q" id="empSearch" placeholder="Search team members..."
+                           value="<?php echo htmlspecialchars($q); ?>">
+                    <button type="submit" class="add-btn">Search</button>
+                    <?php if ($q !== ""): ?>
+                        <a href="supervisor.php" class="action-btn cancel">Clear</a>
+                    <?php endif; ?>
+                </form>
             </div>
             <div class="table-scroll">
                 <table>
@@ -178,7 +180,7 @@ unset($_SESSION["errors"], $_SESSION["success"]);
                     </thead>
                     <tbody id="empTableBody">
                         <?php if (empty($employees)): ?>
-                            <tr><td colspan="5">No team members found.</td></tr>
+                            <tr><td colspan="5">No team members assigned yet.</td></tr>
                         <?php else: ?>
                             <?php foreach ($employees as $emp): ?>
                                 <?php $isEditingRow = ($editEmp && (int)$editEmp["id"] === (int)$emp["id"]); ?>
@@ -232,7 +234,7 @@ unset($_SESSION["errors"], $_SESSION["success"]);
                                     <td><?php echo (int)$lv["days"]; ?> Day(s)</td>
                                     <td><?php echo htmlspecialchars($lv["reason"]); ?></td>
                                     <td><?php echo $lv["document_name"] ? htmlspecialchars($lv["document_name"]) : "None"; ?></td>
-                                    <td class="leave-status">
+                                    <td>
                                         <span class="badge badge-<?php echo strtolower($lv["status"]); ?>">
                                             <?php echo htmlspecialchars($lv["status"]); ?>
                                         </span>

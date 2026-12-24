@@ -1,4 +1,4 @@
-// ---------- Helper functions ----------
+// Form helpers
 function showError(input, errorId, message) {
     if (input) {
         input.classList.add("errorBorder");
@@ -21,7 +21,7 @@ function showSuccess(input, errorId) {
     }
 }
 
-// ---------- Client-side login validation (server always validates again) ----------
+// Login validation
 var loginForm = document.getElementById("loginForm");
 if (loginForm) {
     loginForm.addEventListener("submit", function (e) {
@@ -57,7 +57,7 @@ if (loginForm) {
     });
 }
 
-// ---------- Sidebar tab switching ----------
+// Sidebar tabs
 function activateTab(tabName) {
     var links = document.querySelectorAll(".sidebar ul li a[data-tab]");
     for (var i = 0; i < links.length; i++) {
@@ -103,7 +103,7 @@ for (var t = 0; t < tabLinks.length; t++) {
     });
 }
 
-// Open the tab matching URL hash (for example after redirect to #leaves)
+// Tab from URL hash
 if (tabLinks.length > 0 && window.location.hash) {
     var hashTab = window.location.hash.substring(1);
     if (hashTab === "dashboard" || hashTab === "employees" || hashTab === "leaves" || hashTab === "attendance") {
@@ -111,7 +111,7 @@ if (tabLinks.length > 0 && window.location.hash) {
     }
 }
 
-// Highlight and focus the employee form when in edit mode (?edit=ID)
+// Focus edit form
 var empFormPanel = document.getElementById("empFormPanel");
 if (empFormPanel && empFormPanel.classList.contains("editing-mode")) {
     empFormPanel.scrollIntoView({ behavior: "smooth", block: "center" });

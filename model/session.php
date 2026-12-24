@@ -1,6 +1,5 @@
 <?php
-// Shared session, role guard, CSRF, and allow-list helpers
-
+// Session cookie flags
 function startAppSession()
 {
     if (session_status() === PHP_SESSION_NONE) {
@@ -8,7 +7,7 @@ function startAppSession()
         session_set_cookie_params([
             "lifetime" => 0,
             "path"     => "/",
-            "secure"   => $isHttps, // true on HTTPS; false allowed on local http://localhost
+            "secure"   => $isHttps,
             "httponly" => true,
             "samesite" => "Lax"
         ]);
@@ -16,6 +15,7 @@ function startAppSession()
     }
 }
 
+// CSRF helpers
 function getCsrfToken()
 {
     if (empty($_SESSION["csrf"])) {
@@ -32,6 +32,7 @@ function checkCsrfToken($token)
     return hash_equals($_SESSION["csrf"], $token);
 }
 
+// Login and role guards
 function requireLogin($redirectPath = "login.php")
 {
     startAppSession();
@@ -52,6 +53,7 @@ function requireRole($allowedRoles, $redirectPath = "login.php")
     }
 }
 
+// Allowed values
 function getAllowedDepartments()
 {
     return ["Development", "UI/UX Design", "Marketing", "HR", "Finance", "Support"];

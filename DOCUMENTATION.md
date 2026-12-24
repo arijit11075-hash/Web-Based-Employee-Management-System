@@ -1,25 +1,31 @@
-# Employee Management System: Technical & Usage Documentation
+# Employee Management System — Technical & Usage Documentation
 
 **Course:** CSC 3215 Web Technologies (Fall 2026-27)  
-**Architecture:** Plain-function MVC (PHP, MySQLi procedural, HTML5, CSS3, JavaScript)  
-**Backend:** PHP sessions, cookies, and a MySQL database
+**Architecture:** Multi-tier Plain-Function MVC (PHP, MySQLi Object-Oriented, HTML5, CSS3, Vanilla JavaScript)
 
 ---
 
-## 1. Access URLs (XAMPP)
+## 1. Access URLs
 
-| Page | URL |
+### Current Local Preview
+| Service | URL | Purpose |
+|---|---|---|
+| Web Application | `http://127.0.0.1:8080/` | Login entry point and role-based dashboards |
+| Database & Log Viewer | `http://127.0.0.1:8081/` | Read-only local preview of `ems_db` tables and server logs (not part of deployment) |
+
+### XAMPP Deployment (`htdocs/ems/`)
+| Service | URL |
 |---|---|
-| Web Application | `http://localhost/Web%20based%20employee%20management%20system/` |
+| Web Application | `http://localhost/ems/` |
 | phpMyAdmin | `http://localhost/phpmyadmin` |
 
 ---
 
-## 2. Test Accounts
+## 2. Seeded Test Accounts
 
-Passwords are stored as `password_hash(..., PASSWORD_DEFAULT)` hashes, never as plain text.
+All account passwords in `database.sql` are hashed using `password_hash(..., PASSWORD_DEFAULT)` (bcrypt). Plaintext passwords are never stored in the database or client code.
 
-| Role | Name | Email | Password | Opens |
+| Role | Name | Email | Password | Landing View |
 |---|---|---|---|---|
 | Manager | Admin Manager | `manager@company.com` | `manager123` | `view/manager.php` |
 | Supervisor | Md Zarif Azfar | `zaryifs@gmail.com` | `zaryif123` | `view/supervisor.php` |
@@ -27,24 +33,18 @@ Passwords are stored as `password_hash(..., PASSWORD_DEFAULT)` hashes, never as 
 | Employee | Sadia Islam (`#EMP-102`) | `sadia@company.com` | `emp12345` | `view/employee.php` |
 | Employee | Tanvir Hossain (`#EMP-103`) | `tanvir@company.com` | `emp12345` | `view/employee.php` |
 
-A new employee logs in with the initial password given when the account was added.
+*Note: Newly created employee accounts (for example `#EMP-104 Mashrifha Ryna` / `mashrifharyna@gmail.com`) use the initial password assigned at creation.*
+
+> Keep test credentials out of public production deployments and exclude the `Webtech/` reference directory from the final submission archive.
 
 ---
 
-## 3. Installation
+## 3. Database Reference
 
-1. Put the project folder in `C:\xampp\htdocs\`.
-2. Start **Apache** and **MySQL** in the XAMPP Control Panel.
-3. Open phpMyAdmin, choose **Import**, select `database.sql`, and run it once.
-4. Open the Web Application URL above. Always use `http://localhost/...`, not `file:///` or Live Server.
-
----
-
-## 4. Database
-
-- **Name:** `ems_db` (`utf8mb4`)
-- **File:** `database.sql`
-- **Connection:** `connectDB()` in `model/db.php` (host `localhost`, user `root`, empty password)
+- **Database Name:** `ems_db` (`utf8mb4` / `utf8mb4_unicode_ci`)
+- **Schema & Seed File:** `database.sql`
+- **Connection Module:** `model/db.php` (`connectDB()`, MySQLi object-oriented)
+- **Default Credentials:** Host `localhost`, User `root`, Password `""`, Database `ems_db`
 
 ### Tables
 | Table | Columns & Constraints |
@@ -54,73 +54,107 @@ A new employee logs in with the initial password given when the account was adde
 | `leave_requests` | `id` (PK), `employee_id` (`FK -> employees.id`, `ON DELETE CASCADE`), `days`, `reason`, `document_name` (nullable), `status` (`ENUM('Pending','Approved','Rejected')`), `created_at` |
 | `attendance` | `id` (PK), `employee_id` (`FK -> employees.id`, `ON DELETE CASCADE`), `att_date`, `check_in`, `check_out` (nullable), `status`, `UNIQUE(employee_id, att_date)` |
 
----
+### Database & Log Inspection (Local Linux Preview)
+```bash
+# Connect to the active preview MariaDB instance
+mariadb --socket=/home/zaryif/.gemini/antigravity/brain/9840546d-e46b-4ef0-a1ba-046450381374/scratch/ems_mysql.sock -u root -D ems_db
 
-## 5. How One Request Works (Add Employee)
+# Monitor the PHP server access log
+tail -f /home/zaryif/.gemini/antigravity/brain/9840546d-e46b-4ef0-a1ba-046450381374/.system_generated/tasks/task-152.log
 
-1. `view/manager.php` sends the form with POST.
-2. `controller/employeeController.php` checks the role (session) and the CSRF token.
-3. The controller cleans and validates the input.
-4. `addEmployee()` in `model/employeeModel.php` inserts into `users` and `employees`.
-5. The controller stores a message in the session and redirects to the dashboard.
+# Optional: install phpMyAdmin system-wide (Debian/Kali)
+sudo apt update && sudo apt install phpmyadmin
+```
 
----
-
-## 6. Sessions and Cookies
-
-| Name | Kind | Purpose |
-|---|---|---|
-| `user_id`, `name`, `email`, `role` | Session | Who is logged in and what they may open |
-| `errors`, `success` | Session | A message shown once after a redirect |
-| `csrf` | Session | Secret form token |
-| `login_attempts`, `lock_until` | Session | 60-second lock after 3 wrong logins |
-| `PHPSESSID` | Cookie | Carries the session ID |
-| `last_email` | Cookie | Fills the email field for 7 days (no password or role) |
+Sample inspection queries:
+```sql
+SHOW TABLES;
+SELECT id, name, email, role FROM users;
+SELECT id, emp_code, name, email, department, supervisor_id FROM employees;
+SELECT id, employee_id, days, reason, document_name, status FROM leave_requests;
+SELECT id, employee_id, att_date, check_in, check_out, status FROM attendance;
+```
 
 ---
 
-## 7. Testing Walkthrough
+## 4. Installation & Deployment (XAMPP)
 
-1. **Login:** wrong password 3 times locks the login for 60 seconds. A wrong role is refused with the same general message.
-2. **Manager:** check the cards, then add, edit, search by name, and delete an employee. Approve or reject a leave request.
-3. **Supervisor:** sees, edits, and searches only the own team, and reviews only the team's leave requests.
-4. **Employee:** sees the profile, checks in and out once a day, applies for leave (optional PDF, JPG, or PNG, max 2 MB), and cancels a pending request.
-5. **Security:**
-   - Open `view/manager.php` after logout: the login page appears.
-   - Open `view/manager.php` as an employee: `403 Forbidden`.
-   - Search for `' OR '1'='1`: no employees found (prepared statement).
-   - Look at `users.password` in phpMyAdmin: only `$2y$` hashes.
+1. Copy the repository into XAMPP's `htdocs/` directory (e.g. `C:\xampp\htdocs\ems\`), excluding `Webtech/`.
+2. Start **Apache** and **MySQL** in the XAMPP Control Panel.
+3. Open `http://localhost/phpmyadmin`, select **Import**, upload `database.sql`, and execute.
+4. Browse to `http://localhost/ems/` (always serve over `http://localhost/`, not `file:///`).
 
 ---
 
-## 8. Team Roles
+## 5. Form Action & Search Reference
+
+All state-changing actions use `POST` forms protected with a hidden `csrf` token (`hash_equals()`), validate input server-side, store flash messages in `$_SESSION`, and redirect via Post/Redirect/Get (`header("Location: ..."); exit();`). Employee search uses a `GET` query parameter (`?q=`) backed by a prepared `LIKE` query in `searchEmployees()`.
+
+| Action / Route | Method | Allowed Roles | Handler |
+|---|---|---|---|
+| Login / Logout | `POST` | Public / Logged in | `controller/authController.php` |
+| Search employees (`?q=`) | `GET` | Manager, Supervisor (team-scoped) | `view/manager.php`, `view/supervisor.php` |
+| Add / Update / Delete employee | `POST` | Manager, Supervisor (team-scoped) | `controller/employeeController.php` |
+| Apply / Cancel leave | `POST` | Employee | `controller/leaveController.php` |
+| Approve / Reject leave | `POST` | Manager, owning Supervisor | `controller/leaveController.php` |
+| Check In / Check Out | `POST` | Employee | `controller/attendanceController.php` |
+
+---
+
+## 6. Functional Verification Walkthrough
+
+1. **Authentication & Lockout**
+   - Confirm the login page remembers the previous email via the `last_email` cookie (no password or role stored).
+   - Submit 3 consecutive invalid passwords → verifies server-side 60-second lockout persists across refreshes.
+   - Submit valid credentials with a mismatched role → rejected with a generic error message.
+2. **Manager Workflow (`manager@company.com`)**
+   - Verify dashboard metrics reflect live database counts.
+   - Add a new employee and confirm server-side validation, unique `#EMP-` code assignment, and bcrypt hashing in `users`.
+   - Click **Edit** on a row → form enters highlighted edit mode, auto-scrolls, focuses **Name**, and blocks unchanged submissions.
+   - Update a field and verify persistence in `ems_db`.
+   - Search using `#empSearch` (`GET manager.php?q=...`) via prepared `LIKE` statement.
+   - Delete a test employee via the CSRF-protected `POST` delete form.
+3. **Supervisor Workflow (`zaryifs@gmail.com`)**
+   - Verify visibility is restricted strictly to assigned team members and their leave requests.
+   - Approve or reject a leave request via CSRF-protected `POST` to `controller/leaveController.php`.
+4. **Employee Workflow (`rahim@company.com`)**
+   - Verify profile details, assigned supervisor, daily Check In / Check Out (one per day), and attendance history.
+   - Submit a leave request with an optional supporting document (`PDF`/`JPG`/`PNG`, max 2 MB); verify disallowed file types (e.g., `.php`) are rejected; cancel a `Pending` leave request.
+5. **Security Verification**
+   - Access `view/manager.php` after logout → redirects to `login.php` (`302`).
+   - Access `view/manager.php` while signed in as Employee → returns `403 Forbidden`.
+   - Search `' OR '1'='1` in `#empSearch` → shows no matching rows (prepared statement mitigates SQL injection).
+   - Submit `<script>alert(1)</script>` in a text field → escaped safely as literal text via `htmlspecialchars()`.
+   - Confirm `users.password` contains `$2y$` bcrypt hashes.
+
+---
+
+## 7. Team Roles & Module Ownership
 
 | Member | Responsibility | Owned Files | Key Deliverables |
 |---|---|---|---|
-| **Md Zarif Azfar** | Database, Authentication, Security & Supervisor Module | `index.php`, `database.sql`, `model/db.php`, `model/session.php`, `model/userModel.php`, `controller/authController.php`, `view/login.php`, `view/supervisor.php` | Relational schema and foreign keys, procedural MySQLi connection (`utf8mb4`), bcrypt authentication, `session_regenerate_id(true)`, `HttpOnly`/`SameSite=Lax` cookies, CSRF helpers (`random_bytes` + `hash_equals`), 3-attempt server-side lockout, `last_email` cookie, `POST` logout, and Supervisor dashboard. |
-| **Arijit Chakraborty** | Manager Module | `view/manager.php`, `controller/employeeController.php`, `model/employeeModel.php` | 1. Manager dashboard with count cards. 2. Add, edit, and delete an employee. 3. Employee list with search by name. |
-| **Arijit Sarker Gital** | Employee Leave Module | `view/employee.php` (leave section), `controller/leaveController.php`, `model/leaveModel.php`, `uploads/` | 1. Leave application form with validation. 2. Optional document upload (PDF, JPG, or PNG, max 2 MB). 3. Cancel a pending leave, and approve or reject logic. |
-| **Farzana Tahorin Limu Sarkar** | Employee Profile, Attendance & UI Styling | `view/employee.php` (profile and attendance), `controller/attendanceController.php`, `model/attendanceModel.php`, `style.css`, `script.js` | 1. Employee profile. 2. Daily check in, check out, and attendance history. 3. Shared page design, login form check, and sidebar tabs. |
+| **MD Zarif Azfar** | Login, Session, Cookie, Database & Supervisor Page | `database.sql`, `index.php`, `model/db.php`, `model/session.php`, `model/userModel.php`, `controller/authController.php`, `view/login.php`, `view/supervisor.php` | Relational schema and foreign keys, object-oriented MySQLi connection (`new mysqli`, `utf8mb4`), bcrypt authentication, `session_regenerate_id(true)`, `HttpOnly`/`SameSite=Lax` cookies, CSRF helpers (`random_bytes` + `hash_equals`), 3-attempt server-side lockout, `last_email` cookie, `POST` logout, and team-scoped Supervisor dashboard. |
+| **Arijit Chakraborty** | Manager Dashboard, Add/Edit/Delete & Search | `view/manager.php`, `controller/employeeController.php`, `model/employeeModel.php` | Prepared-statement employee CRUD, server-side validation (`trim`, regex, `FILTER_VALIDATE_EMAIL`, `in_array`, duplicate check), highlighted `?edit=ID` update mode with unchanged-submit detection, `POST` delete confirmation, unique `#EMP-` code generation, prepared `LIKE` search, and DB stats cards. |
+| **Farzana Tahorin Limu Sarkar** | Employee Profile, Attendance & Design | `view/employee.php` (lines 82–164), `controller/attendanceController.php`, `model/attendanceModel.php`, `style.css`, `script.js` | Employee profile summary, daily Check In / Check Out tracking and history, responsive CSS theme, client-side login validation, hash-aware tabs, and edit-form focus. |
+| **Arijit Sarker Gital** | Employee Leave & File Upload | `view/employee.php` (line 166 onward), `controller/leaveController.php`, `model/leaveModel.php`, `uploads/` | Leave application validation (`FILTER_VALIDATE_INT` 1–30 days, reason 5–200 chars), optional `$_FILES` document upload (PDF/JPG/PNG, max 2 MB), pending leave cancellation, and ownership-checked approval/rejection logic. |
 
 ---
 
-## 9. Security Summary
+## 8. Architecture & Security Summary
 
-- **SQL injection:** prepared statements for every query with user input.
-- **XSS:** `htmlspecialchars()` on output.
-- **Passwords:** `password_hash()` and `password_verify()`.
-- **Sessions:** `session_regenerate_id(true)` at login, `HttpOnly` and `SameSite=Lax` cookies.
-- **CSRF:** a token in every POST form, checked with `hash_equals()`.
-- **Access control:** `requireLogin()` and `requireRole()` on protected pages.
+- **MVC Separation:** Models contain data access only (no HTML); views handle presentation only (no SQL); controllers coordinate validation, authorization, and Post/Redirect/Get redirects.
+- **Database Consistency:** Single MySQLi object-oriented style across the entire codebase, with prepared statements for all parameterized queries (including `LIKE` searches).
+- **Zero External Dependencies:** Built strictly with native PHP, MySQL, HTML, CSS, and vanilla JavaScript (no frameworks, Composer packages, or third-party CDNs).
+- **Defense in Depth:** Prepared statements (SQLi), `htmlspecialchars()` (XSS), `password_hash()` / `password_verify()` (credential storage), `session_regenerate_id(true)` + `HttpOnly`/`SameSite=Lax` (session protection; `Secure` enabled automatically over HTTPS), CSRF tokens (`POST` form protection), and server-side RBAC/ownership checks (`302` / `403`).
 
 ---
 
-## 10. Troubleshooting
+## 9. Troubleshooting
 
-| Problem | Solution |
+| Issue | Cause / Resolution |
 |---|---|
-| CSS or JS change does not show | Press `Ctrl + F5`. |
-| Login is locked | Wait 60 seconds. |
-| Database error on login | Start MySQL and import `database.sql`. |
-| `403 Forbidden` on a dashboard | Log out and use an account with the right role. |
-| `404 Not Found` | Check the folder name and the URL. |
+| Updated CSS/JS not reflected | Perform a hard refresh (`Ctrl+Shift+R`) in Chrome. |
+| Login temporarily locked | Triggered after 3 failed attempts; wait 60 seconds for expiry. |
+| Redirected back to `login.php` | No active session cookie in the browser; sign in again first. |
+| Dashboard returns `403 Forbidden` | Current account role lacks permission; sign out and use an authorized account. |
+| Chrome DevTools MCP fails to connect | Ensure `nodejs`/`npm` are installed and remote debugging is enabled at `chrome://inspect/#remote-debugging`. |

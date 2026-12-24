@@ -1,47 +1,56 @@
 # Web-Based Employee Management System
 
-A multi-tier PHP and MySQL Employee Management System organized in plain-function **MVC** architecture using **MySQLi procedural style**, server-side PHP validation, sessions and cookies, and basic web security protections following **CSC 3215 Web Technologies (Fall 2026-27)** lecture examples.
+A multi-tier PHP and MySQL Employee Management System built with plain-function **MVC** architecture, **MySQLi object-oriented** prepared statements, server-side PHP validation, sessions and cookies, and basic web security protections.
+
+## Features
+
+- **Role-Based Dashboards**: Separate views and access guards for **Manager**, **Supervisor**, and **Employee**.
+- **Authentication, Sessions & Cookies**: `password_hash()` / `password_verify()` login, `session_regenerate_id(true)`, `HttpOnly` + `SameSite=Lax` cookies (`Secure` over HTTPS), CSRF tokens (`random_bytes` + `hash_equals`), 3-attempt / 60-second server-side login lockout, `last_email` cookie (7 days), and `POST` logout.
+- **Employee CRUD & Search**: Full Add, View, Edit (`?edit=ID` pre-filled form), and `POST` Delete with confirmation, dynamic `#EMP-` codes generated from auto-increment IDs, duplicate email and unchanged-submit checks, and prepared `LIKE` server-side search (`?q=`).
+- **Attendance Tracking**: Daily Check In / Check Out (one record per employee per day via composite unique key) and attendance history.
+- **Leave Management & File Upload**: Employees apply for leave with optional PDF/JPG/PNG supporting document (max 2 MB), cancel pending requests, and Managers/owning Supervisors approve or reject via CSRF-protected `POST` forms.
+- **Supervisor Team Scoping**: Supervisors only view, search, edit, delete, and review leave requests for employees assigned to their own team (`403 Forbidden` on other teams' records).
 
 ## Folder Structure
 
 ```text
-Web based employee management system/
-├── index.php                  # Entry point (redirects to login or dashboard)
-├── database.sql               # Creates ems_db tables and seeded demo data
-├── style.css                  # Shared corporate dark theme and responsive layout
-├── script.js                  # Login form check and sidebar tabs
-├── uploads/                   # Optional supporting documents for leave requests
+Web-Based-Employee-Management-System/
+├── index.php                        # Entry point (redirects to login or dashboard)
+├── database.sql                     # Creates ems_db schema and seeded demo accounts
+├── style.css                        # Shared dark theme and responsive layout
+├── script.js                        # Client login validation, tabs & edit-form focus
+├── uploads/                         # Optional supporting documents for leave requests
 ├── model/
-│   ├── db.php                 # connectDB() using mysqli_connect (procedural) + utf8mb4
-│   ├── session.php            # Session cookie flags, CSRF helpers, role guards, allow-lists
-│   ├── userModel.php          # User lookup, password_verify login, emailExists, supervisors
-│   ├── employeeModel.php      # Employee CRUD, search by name, dashboard counts
-│   ├── leaveModel.php         # Leave request CRUD and supervisor/employee filtering
-│   └── attendanceModel.php    # Daily check-in/check-out and attendance history
+│   ├── db.php                       # connectDB() using new mysqli + utf8mb4
+│   ├── session.php                  # Session cookie flags, CSRF helpers, role guards
+│   ├── userModel.php                # User lookup, password_verify login, supervisors
+│   ├── employeeModel.php            # Employee CRUD, prepared LIKE search, stats
+│   ├── leaveModel.php               # Leave CRUD and supervisor/employee filtering
+│   └── attendanceModel.php          # Daily check-in/check-out and history
 ├── controller/
-│   ├── authController.php     # Login (lockout, session_regenerate_id, cookie) and logout
-│   ├── employeeController.php # Add, update, delete employee with PHP validation
-│   ├── leaveController.php    # Apply (with optional upload), approve/reject, cancel
-│   └── attendanceController.php # Employee check-in and check-out actions
+│   ├── authController.php           # Login (lockout, session, cookie) and logout
+│   ├── employeeController.php       # Add, update, delete employee with validation
+│   ├── leaveController.php          # Apply (+ upload), approve/reject, cancel
+│   └── attendanceController.php     # Employee check-in and check-out actions
 └── view/
-    ├── login.php              # Login form (cookie-filled email, CSRF token)
-    ├── manager.php            # Manager dashboard (stats, CRUD, search, leaves)
-    ├── supervisor.php         # Supervisor dashboard (team stats, CRUD, search, leaves)
-    └── employee.php           # Employee dashboard (profile, attendance, leave form)
+    ├── login.php                    # Login form (cookie-filled email, CSRF token)
+    ├── manager.php                  # Manager dashboard (stats, CRUD, search, leaves)
+    ├── supervisor.php               # Supervisor dashboard (team stats, CRUD, leaves)
+    └── employee.php                 # Employee dashboard (profile, attendance, leave)
 ```
 
-## Setup Instructions (XAMPP)
+## Setup (XAMPP)
 
-1. Copy this project folder into `htdocs/` (`C:\xampp\htdocs\Web based employee management system\`). Do not copy the `Webtech/` folder into the submission zip.
+1. Copy this folder into `htdocs/` (for example `C:\xampp\htdocs\ems\`). Do not include `Webtech/`.
 2. Start **Apache** and **MySQL** in the XAMPP Control Panel.
-3. Open `http://localhost/phpmyadmin`, go to **Import**, choose `database.sql`, and click **Go** (creates `ems_db` with `users`, `employees`, `leave_requests`, and `attendance`).
-4. Open `http://localhost/Web%20based%20employee%20management%20system/` in your browser (always use `http://localhost/...`, never `file:///`).
+3. Open `http://localhost/phpmyadmin`, go to **Import**, choose `database.sql`, and click **Go**.
+4. Open `http://localhost/ems/` in your browser (use `http://localhost/...`, not `file:///`).
 
-> Database defaults in `model/db.php`: host `localhost`, user `root`, empty password `""`, database `ems_db`.
+> Database defaults in `model/db.php`: host `localhost`, user `root`, password `""`, database `ems_db`.
 
 ## Demo Accounts
 
-All passwords are stored in MySQL as `password_hash(..., PASSWORD_DEFAULT)` hashes.
+All passwords in `database.sql` are hashed using `password_hash(..., PASSWORD_DEFAULT)`.
 
 | Role | Email | Password |
 |---|---|---|
@@ -51,26 +60,24 @@ All passwords are stored in MySQL as `password_hash(..., PASSWORD_DEFAULT)` hash
 | Employee | `sadia@company.com` | `emp12345` |
 | Employee | `tanvir@company.com` | `emp12345` |
 
-## Course Features Covered
+## Security Summary
 
-- **MVC & Multi-tier Architecture**: Separate `model/`, `controller/`, and `view/` layers with no SQL in views and no HTML in models.
-- **Database & Full CRUD**: MySQLi procedural style everywhere with prepared statements (`mysqli_prepare`, `mysqli_stmt_bind_param`, `mysqli_stmt_execute`). Unique `#EMP-` codes generated from auto-increment IDs.
-- **PHP Validation**: `trim()`, required checks, `preg_match()`, `filter_var()` (`FILTER_VALIDATE_EMAIL`, `FILTER_VALIDATE_INT`), `in_array()`, `strlen()`, and Post/Redirect/Get (`header("Location: ..."); exit();`).
-- **Sessions & Cookies**: `$_SESSION` login guards, role-based access control, flash messages (print then `unset`), real logout (`session_unset()` + `session_destroy()`), and `last_email` cookie (7 days, `HttpOnly`, `SameSite=Lax`).
-- **File Upload**: Optional leave document upload (`enctype="multipart/form-data"`, PDF/JPG/PNG only, max 2 MB, renamed with `time() . "_" . basename(...)`).
-- **Basic Web Security**:
-  - SQL Injection prevention via prepared statements on every query with user input.
-  - XSS prevention via `htmlspecialchars()` in PHP.
-  - Password security via `password_hash()` and `password_verify()`.
-  - Session security via `session_regenerate_id(true)`, `HttpOnly`, `SameSite=Lax` (`Secure` enabled automatically on HTTPS), and server-side 3-attempt / 60-second lockout.
-  - CSRF protection via `bin2hex(random_bytes(32))` and `hash_equals()` on forms.
-  - Access control checks on every page (login page if not logged in, `403` if wrong role).
+- **SQL Injection Prevention**: Prepared statements (`$conn->prepare`, `$stmt->bind_param`, `$stmt->execute`) on every query with user input, including `LIKE` searches.
+- **XSS Prevention**: `htmlspecialchars()` on every dynamic PHP output.
+- **Password Storage**: `password_hash()` with `PASSWORD_DEFAULT` and `password_verify()`.
+- **Session & Cookie Security**: `session_regenerate_id(true)`, `HttpOnly`, `SameSite=Lax`, `Secure` on HTTPS, and server-side 3-attempt / 60s lockout.
+- **CSRF Protection**: `bin2hex(random_bytes(32))` and `hash_equals()` on every `POST` form.
+- **Access Control**: Role and ownership checks on every view and controller (`302` redirect if not logged in, `403` if unauthorized).
 
-## Group Members & Contributions
+## Database Schema
 
-| Member | Role / Module | Owned Files | Example Work Done |
+`database.sql` defines 4 normalized tables in `ems_db` (`utf8mb4`): `users`, `employees`, `leave_requests`, and `attendance` with primary keys, foreign keys (`ON DELETE CASCADE` / `ON DELETE SET NULL`), `UNIQUE` constraints (including `uniq_emp_date(employee_id, att_date)`), and `DEFAULT` values.
+
+## Team Members & Module Split
+
+| Member | Assigned Module | Owned Files | Work Done |
 |---|---|---|---|
-| **Md Zarif Azfar** | Database, Auth, Security & Supervisor Module | `index.php`, `database.sql`, `model/db.php`, `model/session.php`, `model/userModel.php`, `controller/authController.php`, `view/login.php`, `view/supervisor.php` | Designed `ems_db` schema with bcrypt-hashed accounts, implemented `connectDB()`, session cookie flags, CSRF helpers, role guards, 3-attempt server-side login lockout, `last_email` cookie, real logout, and the Supervisor Dashboard. |
-| **Arijit Chakraborty** | Manager Module | `view/manager.php`, `controller/employeeController.php`, `model/employeeModel.php` | 1. Manager dashboard with count cards. 2. Add, edit, and delete an employee. 3. Employee list with search by name. |
-| **Arijit Sarker Gital** | Employee Leave Module | `view/employee.php` (leave section), `controller/leaveController.php`, `model/leaveModel.php`, `uploads/` | 1. Leave application form with validation. 2. Optional document upload (PDF, JPG, or PNG, max 2 MB). 3. Cancel a pending leave, and approve or reject logic. |
-| **Farzana Tahorin Limu Sarkar** | Employee Profile, Attendance & UI Styling | `view/employee.php` (profile and attendance), `controller/attendanceController.php`, `model/attendanceModel.php`, `style.css`, `script.js` | 1. Employee profile. 2. Daily check in, check out, and attendance history. 3. Shared page design, login form check, and sidebar tabs. |
+| **MD Zarif Azfar** | Login, Session, Cookie, Database & Supervisor Page | `database.sql`, `index.php`, `model/db.php`, `model/session.php`, `model/userModel.php`, `controller/authController.php`, `view/login.php`, `view/supervisor.php` | Designed the 4-table `ems_db` schema with bcrypt-hashed demo accounts, built MySQLi OO `connectDB()`, session cookie flags, CSRF helpers, role guards, 3-attempt login lockout, `last_email` cookie, `POST` logout, and the team-scoped Supervisor Dashboard (stats, team CRUD, search, leave review). |
+| **Arijit Chakraborty** | Manager Dashboard, Add/Edit/Delete & Search | `view/manager.php`, `controller/employeeController.php`, `model/employeeModel.php` | Built the Manager Dashboard, employee Add/Edit/Delete with validation (`?edit=ID`, duplicate email & unchanged-submit checks, `POST` delete with `confirm()`), dynamic `#EMP-` codes, prepared `LIKE` search (`?q=`), and DB stat cards. |
+| **Farzana Tahorin Limu Sarkar** | Employee Profile, Attendance & Design | `view/employee.php` (lines 82–164), `controller/attendanceController.php`, `model/attendanceModel.php`, `style.css`, `script.js` | Built the Employee profile and stats cards, daily Check In / Check Out attendance tracking and history, responsive dark-theme CSS, client-side login validation, sidebar tab switching, and edit-form focus. |
+| **Arijit Sarker Gital** | Employee Leave & File Upload | `view/employee.php` (line 166 onward), `controller/leaveController.php`, `model/leaveModel.php`, `uploads/` | Built the leave application form, validation (1–30 days, 5–200 char reason), optional PDF/JPG/PNG file upload (max 2 MB), pending leave cancellation, and Manager/Supervisor approval/rejection logic. |

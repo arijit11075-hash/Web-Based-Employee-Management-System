@@ -7,9 +7,9 @@ require_once "../model/leaveModel.php";
 requireRole(["manager"], "login.php");
 
 $csrf = getCsrfToken();
+$q = trim($_GET["q"] ?? "");
 $stats = getDashboardStats(null);
-$q = trim($_GET["q"] ?? "");          // search text from the URL
-$employees = getEmployees($q);
+$employees = ($q !== "") ? searchEmployees($q, null) : getEmployees();
 $supervisors = getSupervisors();
 $leaves = getAllLeaves();
 $departments = getAllowedDepartments();
@@ -163,12 +163,14 @@ unset($_SESSION["errors"], $_SESSION["success"]);
 
             <div class="table-header">
                 <h2>Employee List</h2>
-                <div class="search-bar">
-                    <form action="manager.php#employees" method="GET">
-                        <input type="text" name="q" placeholder="Search by name" value="<?php echo htmlspecialchars($q); ?>">
-                        <button type="submit" class="add-btn">Search</button>
-                    </form>
-                </div>
+                <form action="manager.php" method="GET" class="search-bar">
+                    <input type="text" name="q" id="empSearch" placeholder="Search by ID, name, email, or dept..."
+                           value="<?php echo htmlspecialchars($q); ?>">
+                    <button type="submit" class="add-btn">Search</button>
+                    <?php if ($q !== ""): ?>
+                        <a href="manager.php" class="action-btn cancel">Clear</a>
+                    <?php endif; ?>
+                </form>
             </div>
             <div class="table-scroll">
                 <table>
@@ -241,7 +243,7 @@ unset($_SESSION["errors"], $_SESSION["success"]);
                                     <td><?php echo (int)$lv["days"]; ?> Day(s)</td>
                                     <td><?php echo htmlspecialchars($lv["reason"]); ?></td>
                                     <td><?php echo $lv["document_name"] ? htmlspecialchars($lv["document_name"]) : "None"; ?></td>
-                                    <td class="leave-status">
+                                    <td>
                                         <span class="badge badge-<?php echo strtolower($lv["status"]); ?>">
                                             <?php echo htmlspecialchars($lv["status"]); ?>
                                         </span>

@@ -2,7 +2,7 @@
 require_once "../model/session.php";
 startAppSession();
 
-// Redirect already logged-in users to their dashboard
+// Redirect if logged in
 if (isset($_SESSION["user_id"], $_SESSION["role"])) {
     $role = $_SESSION["role"];
     if ($role === "manager") {
